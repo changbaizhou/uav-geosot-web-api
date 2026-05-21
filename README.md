@@ -19,15 +19,15 @@
 
 ### 任务区域与约束要素绘制
 
-![任务区域与约束要素绘制](./页面截图/1.png)
+![任务区域与约束要素绘制](./public/preview-drawing.png)
 
 ### GeoSOT 网格生成与权重赋值
 
-![GeoSOT 网格生成与权重赋值](./页面截图/生成网格之后.png)
+![GeoSOT 网格生成与权重赋值](./public/preview-grid.png)
 
 ### 路径规划与走廊渲染
 
-![路径规划与走廊渲染](./页面截图/绘制路径.png)
+![路径规划与走廊渲染](./public/preview-route.png)
 
 ## 运行方式
 
