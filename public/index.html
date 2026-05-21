@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GeoSOT UAV Web API Demo</title>
     <link rel="stylesheet" href="/cesium/Widgets/widgets.css" />
-    <link rel="stylesheet" href="/styles.css?v=20260520-6" />
+    <link rel="stylesheet" href="/styles.css?v=20260521-guide" />
   </head>
   <body>
     <main class="app-shell">
@@ -14,6 +14,10 @@
           <span class="eyebrow">GeoSOT Cesium API</span>
           <h1>低空三维网格规划服务</h1>
           <p>在三维地图中绘制任务区域和约束要素，设置飞行高度后，由后端 API 生成 GeoSOT 网格并规划路径。</p>
+          <div class="brand-actions">
+            <button id="openGuide" class="ghost-button" type="button">新手指引</button>
+            <button id="loadExample" class="ghost-button" type="button">加载示例</button>
+          </div>
         </div>
 
         <div class="panel-section">
@@ -124,7 +128,33 @@
       </aside>
     </main>
 
-    <script src="/cesium-config.js?v=20260520-6"></script>
-    <script type="module" src="/app.js?v=20260520-6"></script>
+    <div id="welcomeGuide" class="guide-modal hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+      <div class="guide-dialog">
+        <span class="guide-kicker">Quick Start</span>
+        <h2 id="welcomeTitle">第一次使用可以先跟随指引完成一次规划</h2>
+        <p>推荐流程是：绘制任务区域，补充道路、水域或禁飞区，设置参数，生成 GeoSOT 网格，设置起终点，然后调用 API 规划路径。</p>
+        <div class="guide-actions">
+          <button id="beginGuide" type="button">开始引导</button>
+          <button id="skipGuide" class="ghost-button" type="button">跳过</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tourLayer" class="tour-layer hidden" aria-live="polite">
+      <div id="tourFocus" class="tour-focus"></div>
+      <div id="tourCard" class="tour-card">
+        <div class="tour-count" id="tourCount"></div>
+        <h3 id="tourTitle"></h3>
+        <p id="tourText"></p>
+        <div class="tour-actions">
+          <button id="tourPrev" class="ghost-button" type="button">上一步</button>
+          <button id="tourNext" type="button">下一步</button>
+          <button id="tourEnd" class="ghost-button" type="button">结束</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/cesium-config.js?v=20260521-guide"></script>
+    <script type="module" src="/app.js?v=20260521-guide"></script>
   </body>
 </html>

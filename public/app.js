@@ -47,6 +47,17 @@ const metricsEl = document.querySelector("#metrics");
 const mapPanel = document.querySelector(".map-panel");
 const appShell = document.querySelector(".app-shell");
 const toggleRightPanelButton = document.querySelector("#toggleRightPanel");
+const welcomeGuide = document.querySelector("#welcomeGuide");
+const tourLayer = document.querySelector("#tourLayer");
+const tourFocus = document.querySelector("#tourFocus");
+const tourCard = document.querySelector("#tourCard");
+const tourCount = document.querySelector("#tourCount");
+const tourTitle = document.querySelector("#tourTitle");
+const tourText = document.querySelector("#tourText");
+const tourPrev = document.querySelector("#tourPrev");
+const tourNext = document.querySelector("#tourNext");
+const tourEnd = document.querySelector("#tourEnd");
+const GUIDE_STORAGE_KEY = "uav-geosot-guide-seen";
 
 let currentKind = "area";
 let draftPoints = [];
@@ -62,6 +73,7 @@ let startMarker = null;
 let endMarker = null;
 let drawingEnabled = false;
 const GROUND_HEIGHT = 0;
+let tourIndex = 0;
 
 const colors = {
   area: Cesium.Color.fromCssColorString("#1f9f78").withAlpha(0.18),
@@ -98,6 +110,128 @@ function setRightPanelCollapsed(collapsed) {
   toggleRightPanelButton.title = collapsed ? "显示右侧设置" : "隐藏右侧设置";
   toggleRightPanelButton.textContent = collapsed ? "‹" : "›";
   resizeMapAfterLayoutChange();
+}
+
+const tourSteps = [
+  {
+    selector: ".mode-grid",
+    title: "选择绘制对象",
+    text: "先选择任务区域、道路、水域或禁飞区。任务区域限定生成网格的范围，道路和水域会影响通行权重，禁飞区会作为硬约束排除。"
+  },
+  {
+    selector: ".draw-actions",
+    title: "完成当前绘制",
+    text: "在地图中连续点击落点。道路至少需要2个点，面状对象至少需要3个点，完成后可点这里保存，也可以在地图中双击结束。"
+  },
+  {
+    selector: "#rightPanel",
+    title: "设置规划参数",
+    text: "这里设置网格层级、飞行高度、高度带、飞行速度、算法类型以及道路和水域权重。右侧面板隐藏时会自动展开。"
+  },
+  {
+    selector: "#generateGrid",
+    title: "生成 GeoSOT 网格",
+    text: "任务区域绘制完成后，点击生成网格。服务端会根据区域、层级、高度带和约束要素生成三维网格，并给道路、水域、禁飞区赋予不同状态。"
+  },
+  {
+    selector: ".action-stack",
+    title: "设置起点和终点",
+    text: "点击“设置起点”或“设置终点”后，再到地图中选择位置。起终点会按照当前飞行高度写入，规划时会形成起飞、巡航和降落过程。"
+  },
+  {
+    selector: "#planRoute",
+    title: "调用 API 规划",
+    text: "起点和终点设置完成后，点击调用 API。后端会进行六邻域路径搜索、路径平滑和走廊网格计算，并把结果返回前端。"
+  },
+  {
+    selector: "#metrics",
+    title: "查看结果指标",
+    text: "规划完成后，这里会显示网格数量、路径长度、预计时间、搜索网格数、风险和算法耗时；地图中会显示航线和经过的空域走廊。"
+  }
+];
+
+function setWelcomeVisible(visible) {
+  welcomeGuide.classList.toggle("hidden", !visible);
+}
+
+function markGuideSeen() {
+  window.localStorage.setItem(GUIDE_STORAGE_KEY, "1");
+}
+
+function startGuide() {
+  markGuideSeen();
+  setWelcomeVisible(false);
+  tourIndex = 0;
+  tourLayer.classList.remove("hidden");
+  updateTour();
+}
+
+function endGuide() {
+  markGuideSeen();
+  tourLayer.classList.add("hidden");
+}
+
+function targetForStep(step) {
+  return document.querySelector(step.selector);
+}
+
+function positionTourCard(rect) {
+  const gap = 14;
+  const cardWidth = Math.min(360, window.innerWidth - 28);
+  const cardHeight = 210;
+  let left = rect.right + gap;
+  let top = rect.top;
+
+  if (left + cardWidth > window.innerWidth - 14) {
+    left = rect.left - cardWidth - gap;
+  }
+  if (left < 14) left = Math.min(14, window.innerWidth - cardWidth - 14);
+  if (top + cardHeight > window.innerHeight - 14) {
+    top = window.innerHeight - cardHeight - 14;
+  }
+  if (top < 14) top = 14;
+
+  tourCard.style.left = `${left}px`;
+  tourCard.style.top = `${top}px`;
+}
+
+function updateTour() {
+  const step = tourSteps[tourIndex];
+  if (!step) {
+    endGuide();
+    return;
+  }
+
+  if (step.selector === "#rightPanel") setRightPanelCollapsed(false);
+  const target = targetForStep(step);
+  if (!target) {
+    tourIndex += 1;
+    updateTour();
+    return;
+  }
+
+  target.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+  window.setTimeout(() => {
+    const rect = target.getBoundingClientRect();
+    const pad = 8;
+    tourFocus.style.left = `${Math.max(8, rect.left - pad)}px`;
+    tourFocus.style.top = `${Math.max(8, rect.top - pad)}px`;
+    tourFocus.style.width = `${Math.min(window.innerWidth - 16, rect.width + pad * 2)}px`;
+    tourFocus.style.height = `${Math.min(window.innerHeight - 16, rect.height + pad * 2)}px`;
+    positionTourCard(rect);
+  }, 180);
+
+  tourCount.textContent = `${tourIndex + 1} / ${tourSteps.length}`;
+  tourTitle.textContent = step.title;
+  tourText.textContent = step.text;
+  tourPrev.disabled = tourIndex === 0;
+  tourNext.textContent = tourIndex === tourSteps.length - 1 ? "完成" : "下一步";
+}
+
+function maybeShowWelcomeGuide() {
+  if (!window.localStorage.getItem(GUIDE_STORAGE_KEY)) {
+    setWelcomeVisible(true);
+  }
 }
 
 function setDrawingMode(enabled) {
@@ -533,9 +667,7 @@ function flyToRoute(route) {
   });
 }
 
-function placePoint(coord) {
-  const mode = pointMode;
-  if (!mode) return;
+function setRoutePoint(mode, coord) {
   const label = mode === "start" ? "起点" : "终点";
   const color = mode === "start" ? Cesium.Color.fromCssColorString("#e65d2f") : Cesium.Color.fromCssColorString("#2067d2");
   const height = heightRange().center;
@@ -568,11 +700,106 @@ function placePoint(coord) {
   });
   if (mode === "start") startMarker = marker;
   if (mode === "end") endMarker = marker;
+}
+
+function placePoint(coord) {
+  const mode = pointMode;
+  if (!mode) return;
+
+  setRoutePoint(mode, coord);
 
   setPointMode(null);
   setStatus(mode === "start"
-    ? `${label}已设置。规划时先起飞至 ${height.toFixed(0)}m，再进入巡航段。`
-    : `${label}已设置。规划时巡航至终点附近后降落。`);
+    ? `起点已设置。规划时先起飞至 ${heightRange().center.toFixed(0)}m，再进入巡航段。`
+    : `终点已设置。规划时巡航至终点附近后降落。`);
+}
+
+function resetAllState() {
+  setDrawingMode(false);
+  drawEntities.entities.removeAll();
+  gridEntities.entities.removeAll();
+  routeEntities.entities.removeAll();
+  markerEntities.entities.removeAll();
+  areaFeature = null;
+  features = [];
+  start = null;
+  end = null;
+  startMarker = null;
+  endMarker = null;
+  lastWeightedGrid = null;
+  lastRoute = null;
+  setPointMode(null);
+  clearDraft();
+  updateMetrics();
+  currentKind = "area";
+  document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item.dataset.kind === "area"));
+}
+
+function fitToCoordinates(coords) {
+  const west = Math.min(...coords.map((coord) => coord[0]));
+  const east = Math.max(...coords.map((coord) => coord[0]));
+  const south = Math.min(...coords.map((coord) => coord[1]));
+  const north = Math.max(...coords.map((coord) => coord[1]));
+  viewer.camera.flyTo({
+    destination: Cesium.Rectangle.fromDegrees(west - 0.0015, south - 0.0015, east + 0.0015, north + 0.0015),
+    orientation: {
+      heading: Cesium.Math.toRadians(20),
+      pitch: Cesium.Math.toRadians(-48),
+      roll: 0
+    },
+    duration: 0.8
+  });
+}
+
+function loadExampleTask() {
+  resetAllState();
+  setDrawingMode(false);
+
+  const areaCoords = [
+    [118.7799, 31.9108],
+    [118.7934, 31.9115],
+    [118.7931, 31.9189],
+    [118.7805, 31.9183]
+  ];
+  const roadCoords = [
+    [118.7810, 31.9122],
+    [118.7840, 31.9127],
+    [118.7877, 31.9136],
+    [118.7920, 31.9151]
+  ];
+  const waterCoords = [
+    [118.7861, 31.9146],
+    [118.7874, 31.9149],
+    [118.7879, 31.9162],
+    [118.7866, 31.9167],
+    [118.7858, 31.9156]
+  ];
+  const restrictedCoords = [
+    [118.7887, 31.9149],
+    [118.7902, 31.9148],
+    [118.7905, 31.9162],
+    [118.7890, 31.9165]
+  ];
+  const exampleStart = [118.7816, 31.9121];
+  const exampleEnd = [118.7921, 31.9176];
+
+  areaFeature = makeFeature("area", areaCoords);
+  addFinishedEntity(areaFeature);
+
+  const exampleFeatures = [
+    makeFeature("road", roadCoords),
+    makeFeature("water", waterCoords),
+    makeFeature("restricted", restrictedCoords)
+  ];
+  for (const feature of exampleFeatures) {
+    features.push(feature);
+    addFinishedEntity(feature);
+  }
+
+  setRoutePoint("start", exampleStart);
+  setRoutePoint("end", exampleEnd);
+  fitToCoordinates([...areaCoords, ...roadCoords, ...waterCoords, ...restrictedCoords, exampleStart, exampleEnd]);
+  setStatus("示例任务已加载：包含任务区域、道路、水域、禁飞区、起点和终点。可以直接点击“生成网格”，再点击“调用 API 规划”。");
 }
 
 function updateMetrics(values = {}) {
@@ -641,6 +868,37 @@ document.querySelectorAll(".mode").forEach((button) => {
 
 document.getElementById("finishDraw").addEventListener("click", finishDraw);
 
+document.getElementById("openGuide").addEventListener("click", startGuide);
+
+document.getElementById("loadExample").addEventListener("click", loadExampleTask);
+
+document.getElementById("beginGuide").addEventListener("click", startGuide);
+
+document.getElementById("skipGuide").addEventListener("click", () => {
+  markGuideSeen();
+  setWelcomeVisible(false);
+});
+
+tourPrev.addEventListener("click", () => {
+  tourIndex = Math.max(0, tourIndex - 1);
+  updateTour();
+});
+
+tourNext.addEventListener("click", () => {
+  if (tourIndex >= tourSteps.length - 1) {
+    endGuide();
+    return;
+  }
+  tourIndex += 1;
+  updateTour();
+});
+
+tourEnd.addEventListener("click", endGuide);
+
+window.addEventListener("resize", () => {
+  if (!tourLayer.classList.contains("hidden")) updateTour();
+});
+
 toggleRightPanelButton.addEventListener("click", () => {
   setRightPanelCollapsed(!appShell.classList.contains("right-collapsed"));
 });
@@ -703,24 +961,7 @@ ${JSON.stringify(data.metrics, null, 2)}`);
 });
 
 document.getElementById("clearAll").addEventListener("click", () => {
-  setDrawingMode(false);
-  drawEntities.entities.removeAll();
-  gridEntities.entities.removeAll();
-  routeEntities.entities.removeAll();
-  markerEntities.entities.removeAll();
-  areaFeature = null;
-  features = [];
-  start = null;
-  end = null;
-  startMarker = null;
-  endMarker = null;
-  lastWeightedGrid = null;
-  lastRoute = null;
-  setPointMode(null);
-  clearDraft();
-  updateMetrics();
-  currentKind = "area";
-  document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item.dataset.kind === "area"));
+  resetAllState();
   setDrawingMode(true);
   setStatus("已清空。正在绘制任务区域，可双击或点击“完成绘制”结束。");
 });
@@ -728,3 +969,4 @@ document.getElementById("clearAll").addEventListener("click", () => {
 updateMetrics();
 setDrawingMode(true);
 setStatus("正在绘制任务区域：在地图中连续落点，双击或点击“完成绘制”结束。");
+maybeShowWelcomeGuide();
