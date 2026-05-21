@@ -10,3 +10,4 @@ pnpm-debug.log*
 dist/
 build/
 coverage/
+页面截图/
