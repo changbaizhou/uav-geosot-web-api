@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GeoSOT UAV Web API Demo</title>
+    <link rel="stylesheet" href="/cesium/Widgets/widgets.css" />
+    <link rel="stylesheet" href="/styles.css?v=20260520-6" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="control-panel left-panel">
+        <div class="brand">
+          <span class="eyebrow">GeoSOT Cesium API</span>
+          <h1>低空三维网格规划服务</h1>
+          <p>在三维地图中绘制任务区域和约束要素，设置飞行高度后，由后端 API 生成 GeoSOT 网格并规划路径。</p>
+        </div>
+
+        <div class="panel-section">
+          <h2>绘制对象</h2>
+          <div class="mode-grid">
+            <button class="mode active" data-kind="area">任务区域</button>
+            <button class="mode" data-kind="road">道路</button>
+            <button class="mode" data-kind="water">水域</button>
+            <button class="mode" data-kind="restricted">禁飞区</button>
+          </div>
+          <div class="draw-actions">
+            <button id="finishDraw">完成绘制</button>
+            <button id="undoPoint">撤销点</button>
+          </div>
+          <div class="tip">选择对象后直接在地图中落点。道路至少2点，区域/水域/禁飞区至少3点，可点击“完成绘制”或在地图中双击结束。</div>
+        </div>
+
+        <div class="panel-section action-stack">
+          <button id="setStart" class="primary">设置起点</button>
+          <button id="setEnd" class="primary muted">设置终点</button>
+          <button id="generateGrid">生成网格</button>
+          <button id="planRoute">调用 API 规划</button>
+          <button id="clearAll" class="danger">清空</button>
+        </div>
+
+        <div class="panel-section">
+          <h2>运行状态</h2>
+          <pre id="status">等待绘制任务区域。</pre>
+        </div>
+      </section>
+
+      <section class="map-panel">
+        <div id="map"></div>
+        <button id="toggleRightPanel" class="panel-toggle right-settings-toggle" type="button" aria-controls="rightPanel" aria-expanded="true" title="隐藏右侧设置">›</button>
+        <div class="legend">
+          <span><i class="normal"></i>普通网格</span>
+          <span><i class="road"></i>道路权重</span>
+          <span><i class="water"></i>水域权重</span>
+          <span><i class="restricted"></i>禁飞区</span>
+          <span><i class="takeoff"></i>起飞段</span>
+          <span><i class="route"></i>巡航段</span>
+          <span><i class="landing"></i>降落段</span>
+        </div>
+      </section>
+
+      <aside id="rightPanel" class="control-panel right-panel">
+        <div class="panel-section">
+          <h2>规划参数</h2>
+          <label>
+            网格层级
+            <select id="level">
+              <option value="15">L15 - 1′</option>
+              <option value="16">L16 - 32″</option>
+              <option value="17">L17 - 16″</option>
+              <option value="18">L18 - 8″</option>
+              <option value="19" selected>L19 - 4″</option>
+              <option value="20">L20 - 2″</option>
+              <option value="21">L21 - 1″</option>
+              <option value="22">L22 - 0.5″</option>
+            </select>
+          </label>
+          <div class="split">
+            <label>
+              飞行高度 m
+              <input id="height" type="number" value="60" min="0" step="5" />
+            </label>
+            <label>
+              高度带 m
+              <input id="heightBand" type="number" value="30" min="10" step="5" />
+            </label>
+          </div>
+          <div class="split">
+            <label>
+              速度 m/s
+              <input id="speed" type="number" value="12" min="1" step="1" />
+            </label>
+            <label>
+              算法
+              <select id="algorithm">
+                <option value="astar" selected>改进 A*</option>
+                <option value="dijkstra">Dijkstra 基线</option>
+              </select>
+            </label>
+          </div>
+          <div class="split">
+            <label>
+              道路权重
+              <input id="roadWeight" type="number" value="3" min="1" step="0.5" />
+            </label>
+            <label>
+              水域权重
+              <input id="waterWeight" type="number" value="5" min="1" step="0.5" />
+            </label>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2>规划结果</h2>
+          <dl id="metrics" class="metrics-grid">
+            <div><dt>网格</dt><dd>-</dd></div>
+            <div><dt>长度</dt><dd>-</dd></div>
+            <div><dt>时间</dt><dd>-</dd></div>
+            <div><dt>搜索</dt><dd>-</dd></div>
+            <div><dt>风险</dt><dd>-</dd></div>
+            <div><dt>耗时</dt><dd>-</dd></div>
+          </dl>
+        </div>
+      </aside>
+    </main>
+
+    <script src="/cesium-config.js?v=20260520-6"></script>
+    <script type="module" src="/app.js?v=20260520-6"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: uav-geosot-web-api
+    env: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://uav-geosot-web-api.onrender.com
