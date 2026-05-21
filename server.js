@@ -14,6 +14,8 @@ const MAX_HEIGHT_LAYERS = 12;
 const MAX_FEATURES = 50;
 const MAX_RING_POINTS = 300;
 const MAX_LINE_POINTS = 500;
+const RESULT_TTL_MS = 30 * 60 * 1000;
+const RESULT_CLEANUP_MS = 5 * 60 * 1000;
 const EARTH_RADIUS = 6378137;
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://127.0.0.1:8088,http://localhost:8088")
   .split(",")
@@ -53,6 +55,16 @@ app.use("/api", rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false
 }));
+const heavyApiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Too many planning requests. Please wait and try again.",
+    status: 429
+  }
+});
 app.use(express.json({ limit: "2mb" }));
 app.use("/cesium", express.static(path.join(__dirname, "node_modules/cesium/Build/Cesium"), {
   immutable: true,
@@ -68,6 +80,32 @@ app.use(express.static("public", {
 }));
 
 const results = new Map();
+
+function rememberResult(route) {
+  results.set(route.id, {
+    route,
+    expiresAt: Date.now() + RESULT_TTL_MS
+  });
+}
+
+function getStoredResult(id) {
+  const entry = results.get(id);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    results.delete(id);
+    return null;
+  }
+  return entry.route;
+}
+
+function cleanupExpiredResults() {
+  const now = Date.now();
+  for (const [id, entry] of results.entries()) {
+    if (entry.expiresAt <= now) results.delete(id);
+  }
+}
+
+setInterval(cleanupExpiredResults, RESULT_CLEANUP_MS).unref();
 
 const LEVELS = {
   15: { label: "L15", angle: 1 / 60, note: "1′, approx. 1.6-1.9 km near 32N" },
@@ -553,7 +591,7 @@ function planRoute(cells, start, end, options = {}) {
       const rawPath = reconstructPath(cameFrom, currentId, cellById);
       const smoothed = smoothPathByCorridor(rawPath, cellByGrid);
       const route = buildRouteResult(rawPath, smoothed, searched, speed, startedAt, { startCell, endCell, algorithm, start, end, targetHeight, cellByGrid });
-      results.set(route.id, route);
+      rememberResult(route);
       return route;
     }
 
@@ -732,7 +770,7 @@ app.get("/api/levels", (req, res) => {
   res.json(LEVELS);
 });
 
-app.post("/api/geosot/generate", (req, res, next) => {
+app.post("/api/geosot/generate", heavyApiLimiter, (req, res, next) => {
   try {
     const { polygon, level = 19, height = {}, features = [], rules = {} } = req.body;
     validateFeatures(features);
@@ -748,7 +786,7 @@ app.post("/api/geosot/generate", (req, res, next) => {
   }
 });
 
-app.post("/api/route/plan", (req, res, next) => {
+app.post("/api/route/plan", heavyApiLimiter, (req, res, next) => {
   try {
     const { polygon, features = [], level = 19, height = {}, rules = {}, start, end, options = {} } = req.body;
     validateFeatures(features);
@@ -772,7 +810,7 @@ app.post("/api/route/plan", (req, res, next) => {
 });
 
 app.get("/api/results/:id", (req, res, next) => {
-  const route = results.get(req.params.id);
+  const route = getStoredResult(req.params.id);
   if (!route) return next(httpError(404, "Result not found."));
   res.json(route);
 });
