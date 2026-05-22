@@ -29,6 +29,30 @@
 
 ![路径规划与走廊渲染](./public/preview-route.png)
 
+## 项目结构
+
+```text
+.
+├── server.js                 # Express 服务入口，提供网页静态资源、GeoSOT 网格生成和路径规划 API
+├── public                    # 前端页面资源，由同一个 Node 服务直接托管
+│   ├── index.html            # 网页入口
+│   ├── app.js                # Cesium 地图交互、绘制工具、API 调用和结果渲染逻辑
+│   ├── styles.css            # 页面布局与交互样式
+│   ├── cesium-config.js      # Cesium 相关公开配置
+│   ├── preview-drawing.png   # README 预览图：任务区域与约束要素绘制
+│   ├── preview-grid.png      # README 预览图：GeoSOT 网格生成与权重赋值
+│   └── preview-route.png     # README 预览图：路径规划与走廊渲染
+├── package.json              # 项目脚本、Node 版本和运行依赖
+├── package-lock.json         # npm 依赖锁定文件，保证部署环境依赖一致
+├── render.yaml               # Render 平台部署配置
+├── DEPLOYMENT.md             # Render、Railway 和 VPS 部署说明
+├── .env.example              # 环境变量示例，不包含真实密钥
+├── .gitignore                # Git 忽略规则
+└── README.md                 # 项目说明文档
+```
+
+该项目采用单进程结构，`server.js` 同时承担静态网页托管和后端 API 服务；`public/` 目录只保存前端展示与交互代码，不需要单独部署前端工程。运行或部署时，Node 服务启动后即可同时访问网页和接口。
+
 ## 运行方式
 
 ```bash
